@@ -113,6 +113,18 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'phone', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'phone', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() <= 30
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidCategory(data, categoryId) {
       return data.keys().hasAll(['id', 'name', 'slug', 'description', 'updatedAt'])
         && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'updatedAt'])
@@ -337,6 +349,25 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
       allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Customer Profiles (PII Isolated)
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'updatedAt']);
+      allow delete: if false;
     }
 
     // Public Catalog Categories (non-PII)

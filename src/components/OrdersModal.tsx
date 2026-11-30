@@ -11,7 +11,7 @@ import { formatDateTime } from '../utils/format.ts';
 interface OrdersModalProps {
   open: boolean;
   user: User | null;
-  onSignInGoogle: () => Promise<User | null>;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onClose: () => void;
 }
 
@@ -36,7 +36,7 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
 export const OrdersModal: React.FC<OrdersModalProps> = ({
   open,
   user,
-  onSignInGoogle,
+  onOpenAuth,
   onClose,
 }) => {
   const [queryText, setQueryText] = useState('');
@@ -44,7 +44,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!open || !user) {
+    if (!open || !user || !user.emailVerified) {
       setOrders([]);
       return;
     }
@@ -99,22 +99,29 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5">
-          {!user ? (
+          {!user || !user.emailVerified ? (
             <div className="text-center py-10 border border-dashed border-zinc-300 rounded-xl bg-zinc-50 px-6 space-y-4">
               <p className="text-sm font-bold text-zinc-900">
-                Entre com sua conta Google para visualizar seus pedidos salvos no Firebase
+                {!user
+                  ? 'Faça seu cadastro ou entre com e-mail e senha para acompanhar seus pedidos'
+                  : 'Confirme seu e-mail para liberar o histórico de pedidos'}
               </p>
               <p className="text-xs text-zinc-600 max-w-md mx-auto">
                 Por segurança e privacidade dos seus dados de entrega, apenas você e a equipe da loja podem visualizar seus pedidos.
               </p>
-              <button
-                type="button"
-                onClick={() => void onSignInGoogle()}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Entrar com Google</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuth(user ? 'login' : 'login');
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>{user ? 'Confirmar E-mail / Conta' : 'Entrar / Fazer Cadastro'}</span>
+                </button>
+              </div>
             </div>
           ) : (
             <>

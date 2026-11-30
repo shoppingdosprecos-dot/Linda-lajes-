@@ -1,23 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import {
   Check,
   Edit3,
   FolderPlus,
+  KeyRound,
   Lock,
   LogIn,
   LogOut,
+  MailCheck,
   Music2,
   Package,
   Plus,
+  RefreshCw,
   Save,
   Settings,
   ShoppingBag,
   Trash2,
   Upload,
+  UserPlus,
   X,
 } from 'lucide-react';
-import { BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase.ts';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase.ts';
 import {
   compressImageToDataUrl,
   createProductInFirestore,
@@ -25,6 +36,7 @@ import {
   saveCategoriesToFirestore,
   saveStoreSettingsToFirestore,
   subscribeAllOrdersForAdmin,
+  translateFirebaseAuthError,
   updateOrderStatusInFirestore,
   updateProductInFirestore,
 } from '../services/firebaseStore.ts';
@@ -45,8 +57,9 @@ interface OwnerPanelProps {
   products: Product[];
   user: User | null;
   isAdmin: boolean;
-  onSignInGoogle: () => Promise<User | null>;
+  onSignInGoogle: () => Promise<{ user: User | null; error?: string }>;
   onSignOut: () => Promise<void>;
+  onUserRefreshed: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -95,8 +108,15 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   isAdmin,
   onSignInGoogle,
   onSignOut,
+  onUserRefreshed,
   onClose,
 }) => {
+  const [authMode, setAuthMode] = useState<'login' | 'create'>('login');
+  const [adminEmail, setAdminEmail] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authSuccess, setAuthSuccess] = useState('');
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<'produtos' | 'pedidos' | 'categorias' | 'loja'>(
     'produtos'
@@ -174,13 +194,126 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
 
   const handleGoogleLogin = async () => {
     setAuthError('');
+    setAuthSuccess('');
+    setAuthLoading(true);
     try {
-      const signedIn = await onSignInGoogle();
-      if (!signedIn) {
-        setAuthError('Login cancelado. Tente novamente.');
+      const res = await onSignInGoogle();
+      if (!res.user && res.error) {
+        setAuthError(res.error);
       }
-    } catch {
-      setAuthError('Erro ao autenticar com o Google.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminPasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    if (!adminEmail.trim() || !adminPassword) {
+      setAuthError('Preencha o e-mail e a senha do ADM.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, adminEmail.trim(), adminPassword);
+      setAdminPassword('');
+    } catch (err) {
+      setAuthError(translateFirebaseAuthError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleCreateAdminCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    if (!adminEmail.trim()) {
+      setAuthError('Informe o e-mail do administrador.');
+      return;
+    }
+    if (adminPassword.length < 6) {
+      setAuthError('A senha do ADM deve ter no mínimo 6 caracteres.');
+      return;
+    }
+    if (adminPassword !== adminConfirmPassword) {
+      setAuthError('As senhas digitadas não coincidem.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(
+        auth,
+        adminEmail.trim(),
+        adminPassword
+      );
+      await updateProfile(cred.user, { displayName: 'Administrador Linda Lajes' });
+      try {
+        await sendEmailVerification(cred.user);
+      } catch {
+        // ignore rate limit
+      }
+      setAdminPassword('');
+      setAdminConfirmPassword('');
+      setAuthSuccess(
+        `Login e senha do ADM criados para ${adminEmail.trim()}! Enviamos um link de confirmação no seu e-mail.`
+      );
+    } catch (err) {
+      setAuthError(translateFirebaseAuthError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminPasswordReset = async () => {
+    setAuthError('');
+    setAuthSuccess('');
+    if (!adminEmail.trim()) {
+      setAuthError('Informe o e-mail do ADM acima para receber o link de senha.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, adminEmail.trim());
+      setAuthSuccess(
+        `Enviamos um link para criar ou redefinir sua senha no e-mail ${adminEmail.trim()}.`
+      );
+    } catch (err) {
+      setAuthError(translateFirebaseAuthError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminVerifyRefresh = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthSuccess('');
+    setAuthLoading(true);
+    try {
+      await user.reload();
+      await onUserRefreshed();
+      if (!auth.currentUser?.emailVerified) {
+        setAuthError('Confirmação ainda pendente. Clique no link enviado ao seu e-mail.');
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendAdminVerification = async () => {
+    if (!user) return;
+    setAuthError('');
+    setAuthSuccess('');
+    setAuthLoading(true);
+    try {
+      await sendEmailVerification(user);
+      setAuthSuccess('Link de confirmação reenviado! Confira sua caixa de entrada e spam.');
+    } catch (err) {
+      setAuthError(translateFirebaseAuthError(err));
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -388,51 +521,230 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
         )}
 
         {!user || !isAdmin ? (
-          <div className="p-8 sm:p-12 max-w-md mx-auto w-full my-auto space-y-4">
-            <div className="text-center space-y-2">
+          <div className="p-6 sm:p-10 max-w-md mx-auto w-full my-auto space-y-4 overflow-y-auto">
+            <div className="text-center space-y-1.5">
               <h3 className="text-xl font-bold text-zinc-900">
-                Acesso do Proprietário (Firebase Auth)
+                Acesso Administrativo (ADM)
               </h3>
-              {!user ? (
-                <p className="text-sm text-zinc-600">
-                  Entre com a conta Google autorizada da loja para editar todo o catálogo, capa, pedidos e música gospel no Firebase.
-                </p>
-              ) : (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 space-y-1">
-                  <p className="font-bold">
-                    Conectado como: {user.email}
-                  </p>
-                  <p>
-                    Esta conta não possui permissão de administrador. Entre com o e-mail proprietário ({BOOTSTRAPPED_ADMIN_EMAIL}).
-                  </p>
-                </div>
-              )}
+              <p className="text-xs text-zinc-600">
+                Entre com seu login e senha do ADM ou crie suas credenciais de acesso abaixo.
+              </p>
             </div>
 
             {authError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3 py-2 rounded-lg text-center">
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3.5 py-2.5 rounded-xl">
                 {authError}
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => void handleGoogleLogin()}
-              className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{user ? 'Trocar Conta Google' : 'Entrar com Google (Dono)'}</span>
-            </button>
+            {authSuccess && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold px-3.5 py-2.5 rounded-xl">
+                {authSuccess}
+              </div>
+            )}
 
-            {user && (
-              <button
-                type="button"
-                onClick={() => void onSignOut()}
-                className="w-full py-2.5 rounded-xl border border-zinc-300 text-zinc-700 text-xs font-bold flex items-center justify-center gap-2 hover:bg-zinc-50 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Sair da Conta</span>
-              </button>
+            {user ? (
+              <div className="space-y-3">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-950 space-y-2">
+                  <p className="font-bold">Conectado como: {user.email}</p>
+                  {!user.emailVerified ? (
+                    <>
+                      <p>
+                        Sua conta foi criada, mas falta confirmar o e-mail para liberar a edição no Firebase. Abra sua caixa de entrada e clique no link enviado.
+                      </p>
+                      <div className="flex flex-col gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={authLoading}
+                          onClick={() => void handleAdminVerifyRefresh()}
+                          className="w-full py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Já confirmei meu e-mail (Liberar Painel)</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={authLoading}
+                          onClick={() => void handleResendAdminVerification()}
+                          className="w-full py-2 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100 cursor-pointer"
+                        >
+                          <MailCheck className="w-3.5 h-3.5 inline mr-1" />
+                          Reenviar link de confirmação
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      Esta conta não possui permissão de ADM. Entre com o e-mail proprietário ({BOOTSTRAPPED_ADMIN_EMAIL}).
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="w-full py-2.5 rounded-xl border border-zinc-300 text-zinc-700 text-xs font-bold flex items-center justify-center gap-2 hover:bg-zinc-50 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sair / Entrar com Outro Login</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-1.5 bg-zinc-100 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setAuthSuccess('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      authMode === 'login'
+                        ? 'bg-white text-red-600 shadow-xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    Entrar como ADM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('create');
+                      setAuthError('');
+                      setAuthSuccess('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      authMode === 'create'
+                        ? 'bg-white text-red-600 shadow-xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    Criar Login e Senha
+                  </button>
+                </div>
+
+                {authMode === 'login' ? (
+                  <form onSubmit={handleAdminPasswordLogin} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Login do ADM (E-mail)
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={adminEmail}
+                        onChange={(e) => setAdminEmail(e.target.value)}
+                        placeholder={BOOTSTRAPPED_ADMIN_EMAIL}
+                        className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Senha do ADM
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={adminPassword}
+                        onChange={(e) => setAdminPassword(e.target.value)}
+                        placeholder="Digite sua senha"
+                        className="w-full px-3.5 py-2.5 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => void handleAdminPasswordReset()}
+                        className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Esqueci / Definir senha por e-mail
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-zinc-400 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>{authLoading ? 'Entrando...' : 'Entrar no Painel do Dono'}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleCreateAdminCredentials} className="space-y-3">
+                    <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-[11px] text-zinc-600 leading-relaxed">
+                      Crie seu login e senha do ADM. Utilize o e-mail autorizado da loja (<strong>{BOOTSTRAPPED_ADMIN_EMAIL}</strong>) para liberar todas as edições no Firebase.
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                        E-mail do ADM *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={adminEmail}
+                        onChange={(e) => setAdminEmail(e.target.value)}
+                        placeholder={BOOTSTRAPPED_ADMIN_EMAIL}
+                        className="w-full px-3.5 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          Criar Senha (mín. 6) *
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={adminPassword}
+                          onChange={(e) => setAdminPassword(e.target.value)}
+                          placeholder="••••••"
+                          className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                          Confirmar Senha *
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={adminConfirmPassword}
+                          onChange={(e) => setAdminConfirmPassword(e.target.value)}
+                          placeholder="••••••"
+                          className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-zinc-400 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>{authLoading ? 'Criando ADM...' : 'Criar Login e Senha do ADM'}</span>
+                    </button>
+                  </form>
+                )}
+
+                <div className="relative py-1 flex items-center">
+                  <div className="flex-1 border-t border-zinc-200" />
+                  <span className="px-3 text-[11px] font-semibold text-zinc-400">ou</span>
+                  <div className="flex-1 border-t border-zinc-200" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void handleGoogleLogin()}
+                  className="w-full py-2.5 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-zinc-800 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <KeyRound className="w-4 h-4 text-red-600" />
+                  <span>Entrar com Google</span>
+                </button>
+              </>
             )}
           </div>
         ) : (

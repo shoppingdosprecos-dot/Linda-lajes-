@@ -134,6 +134,42 @@
       },
       "required": ["email", "role", "createdAt"]
     },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile containing PII restricted strictly to the account owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "phone", "email", "createdAt", "updatedAt"]
+    },
     "Category": {
       "title": "Category",
       "description": "Product department category in the Linda Lajes catalog.",
@@ -465,6 +501,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Authorized store administrator UIDs."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer registration profiles containing PII, isolated to the user and admins."
     },
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Category" },

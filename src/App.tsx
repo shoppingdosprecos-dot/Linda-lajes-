@@ -22,11 +22,11 @@ import {
 import { DEFAULT_STORE_DATA } from './data/defaultStore.ts';
 import { auth, googleProvider } from './firebase.ts';
 import {
-  checkIsUserAdmin,
   seedStoreIfEmpty,
   subscribeCategories,
   subscribeProducts,
   subscribeStorePublic,
+  translateFirebaseAuthError,
 } from './services/firebaseStore.ts';
 import type {
   CartItem,
@@ -35,6 +35,7 @@ import type {
   Product,
   StoreSettings,
 } from './types.ts';
+import { AuthModal } from './components/AuthModal.tsx';
 import { GospelPlayer } from './components/GospelPlayer.tsx';
 import { ProductVisual } from './components/ProductVisual.tsx';
 import { ProductModal } from './components/ProductModal.tsx';
@@ -72,30 +73,39 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
+  const [, setUserVersion] = useState(0);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [cartFeedback, setCartFeedback] = useState('');
 
+  const syncUserAdminState = useCallback(async (currentUser: User | null) => {
+    setUser(currentUser);
+    setUserVersion((v) => v + 1);
+    if (currentUser) {
+      const { checkIsUserAdmin } = await import('./services/firebaseStore.ts');
+      const adminStatus = await checkIsUserAdmin(currentUser);
+      setIsAdmin(adminStatus);
+      if (adminStatus) {
+        void seedStoreIfEmpty();
+      }
+    } else {
+      setIsAdmin(false);
+    }
+  }, []);
+
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      if (currentUser) {
-        const adminStatus = await checkIsUserAdmin(currentUser);
-        setIsAdmin(adminStatus);
-        if (adminStatus) {
-          void seedStoreIfEmpty();
-        }
-      } else {
-        setIsAdmin(false);
-      }
+      await syncUserAdminState(currentUser);
       setAuthReady(true);
     });
     return () => unsubAuth();
-  }, []);
+  }, [syncUserAdminState]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -116,17 +126,29 @@ export default function App() {
     };
   }, [authReady]);
 
-  const handleSignInGoogle = useCallback(async (): Promise<User | null> => {
+  const handleSignInGoogle = useCallback(async (): Promise<{
+    user: User | null;
+    error?: string;
+  }> => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      return result.user;
-    } catch {
-      return null;
+      return { user: result.user };
+    } catch (err) {
+      return { user: null, error: translateFirebaseAuthError(err) };
     }
   }, []);
 
   const handleSignOut = useCallback(async () => {
     await signOut(auth);
+  }, []);
+
+  const handleUserRefreshed = useCallback(async () => {
+    await syncUserAdminState(auth.currentUser);
+  }, [syncUserAdminState]);
+
+  const openAuthModal = useCallback((mode: 'login' | 'register' = 'login') => {
+    setAuthInitialMode(mode);
+    setAuthOpen(true);
   }, []);
 
   useEffect(() => {
@@ -263,6 +285,14 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => openAuthModal('login')}
+              className="hidden sm:inline-flex px-3.5 py-2.5 rounded-xl border border-zinc-300 hover:border-zinc-900 bg-white text-zinc-800 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {user ? (user.displayName?.split(' ')[0] || 'Minha Conta') : 'Entrar / Cadastrar'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Abrir menu"
               className="lg:hidden p-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-100 cursor-pointer"
@@ -321,6 +351,16 @@ export default function App() {
             >
               Contato
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                openAuthModal('login');
+                setMobileMenuOpen(false);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-zinc-300 text-zinc-800"
+            >
+              {user ? 'Minha Conta' : 'Entrar / Cadastrar'}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -821,7 +861,7 @@ export default function App() {
         items={cart}
         settings={settings}
         user={user}
-        onSignInGoogle={handleSignInGoogle}
+        onOpenAuth={openAuthModal}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
@@ -831,8 +871,18 @@ export default function App() {
       <OrdersModal
         open={ordersOpen}
         user={user}
-        onSignInGoogle={handleSignInGoogle}
+        onOpenAuth={openAuthModal}
         onClose={() => setOrdersOpen(false)}
+      />
+
+      <AuthModal
+        open={authOpen}
+        user={user}
+        initialMode={authInitialMode}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOut={handleSignOut}
+        onUserRefreshed={handleUserRefreshed}
+        onClose={() => setAuthOpen(false)}
       />
 
       <OwnerPanel
@@ -844,6 +894,7 @@ export default function App() {
         isAdmin={isAdmin}
         onSignInGoogle={handleSignInGoogle}
         onSignOut={handleSignOut}
+        onUserRefreshed={handleUserRefreshed}
         onClose={() => setOwnerOpen(false)}
       />
     </div>

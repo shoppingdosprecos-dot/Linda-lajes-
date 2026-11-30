@@ -711,3 +711,94 @@ export function compressImageToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+export async function upsertCustomerProfile(input: {
+  uid: string;
+  name: string;
+  phone: string;
+  email: string;
+}): Promise<void> {
+  const path = `users/${input.uid}`;
+  try {
+    const existing = await getDoc(doc(db, 'users', input.uid));
+    if (existing.exists()) {
+      await updateDoc(doc(db, 'users', input.uid), {
+        name: clampStr(input.name, 120) || 'Cliente',
+        phone: clampStr(input.phone, 30),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'users', input.uid), {
+        uid: input.uid,
+        name: clampStr(input.name, 120) || 'Cliente',
+        phone: clampStr(input.phone, 30),
+        email: clampStr(input.email, 160),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function getCustomerProfile(
+  uid: string
+): Promise<{ name: string; phone: string; email: string } | null> {
+  const path = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      name: String(d.name || ''),
+      phone: String(d.phone || ''),
+      email: String(d.email || ''),
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Missing or insufficient permissions')) {
+      return null;
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export function translateFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: string }).code || '')
+      : '';
+  const msg = error instanceof Error ? error.message : String(error);
+
+  if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+    return 'O login por E-mail e Senha ainda precisa ser ativado no Firebase Console (Authentication -> Sign-in method -> E-mail/senha).';
+  }
+  if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+    return 'Este domínio ainda não está autorizado para Login Google no Firebase. Use E-mail e Senha ou adicione este domínio no Firebase Console (Authentication -> Settings -> Authorized domains).';
+  }
+  if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user') {
+    return 'A janela do Google foi bloqueada ou fechada pelo navegador. Use o cadastro/login por E-mail e Senha abaixo.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'Este e-mail já está cadastrado. Use a aba "Entrar" ou clique em "Esqueci / Definir Senha".';
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return 'E-mail ou senha incorretos. Confira os dados ou crie seu cadastro.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'A senha deve ter pelo menos 6 caracteres.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Informe um endereço de e-mail válido.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.';
+  }
+  return 'Não foi possível concluir a autenticação. Verifique seus dados e tente novamente.';
+}
+

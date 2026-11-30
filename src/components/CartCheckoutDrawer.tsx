@@ -16,7 +16,10 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { createOrderInFirestore } from '../services/firebaseStore.ts';
+import {
+  createOrderInFirestore,
+  getCustomerProfile,
+} from '../services/firebaseStore.ts';
 import type { CartItem, Order, PaymentMethod, StoreSettings } from '../types.ts';
 
 interface CartCheckoutDrawerProps {
@@ -24,7 +27,7 @@ interface CartCheckoutDrawerProps {
   items: CartItem[];
   settings: StoreSettings;
   user: User | null;
-  onSignInGoogle: () => Promise<User | null>;
+  onOpenAuth: (mode?: 'login' | 'register') => void;
   onClose: () => void;
   onUpdateQty: (productId: string, variant: string, qty: number) => void;
   onRemoveItem: (productId: string, variant: string) => void;
@@ -90,7 +93,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   items,
   settings,
   user,
-  onSignInGoogle,
+  onOpenAuth,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -109,6 +112,20 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [copiedPix, setCopiedPix] = useState(false);
+
+  React.useEffect(() => {
+    if (!user) return;
+    if (user.displayName && !customerName) {
+      setCustomerName(user.displayName);
+    }
+    if (user.emailVerified) {
+      void getCustomerProfile(user.uid).then((prof) => {
+        if (prof?.name && !customerName) setCustomerName(prof.name);
+        if (prof?.phone && !customerPhone) setCustomerPhone(prof.phone);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.emailVerified]);
 
   if (!open) return null;
 
@@ -135,19 +152,20 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       return;
     }
 
+    if (!user || !user.emailVerified) {
+      onOpenAuth(user ? 'login' : 'register');
+      setErrorMsg(
+        user
+          ? 'Confirme seu e-mail para enviar o pedido pelo aplicativo ou envie direto pelo WhatsApp.'
+          : 'Faça seu cadastro ou login para registrar o pedido pelo aplicativo.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      let currentUser = user;
-      if (!currentUser) {
-        currentUser = await onSignInGoogle();
-        if (!currentUser) {
-          setErrorMsg('Entre com sua conta Google para registrar o pedido no aplicativo.');
-          return;
-        }
-      }
-
       const order = await createOrderInFirestore({
-        customerUid: currentUser.uid,
+        customerUid: user.uid,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         deliveryType,
@@ -622,16 +640,20 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
             </div>
 
-              {!user && (
+              {(!user || !user.emailVerified) && step === 'checkout' && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-amber-950">
-                  <span>Entre com sua conta Google para salvar e acompanhar o pedido em tempo real.</span>
+                  <span>
+                    {!user
+                      ? 'Faça cadastro ou login para salvar o pedido na sua conta.'
+                      : 'Confirme seu e-mail para liberar o envio pelo Firebase.'}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => void onSignInGoogle()}
+                    onClick={() => onOpenAuth(user ? 'login' : 'register')}
                     className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <LogIn className="w-3.5 h-3.5" />
-                    <span>Entrar</span>
+                    <span>{user ? 'Verificar' : 'Cadastrar / Entrar'}</span>
                   </button>
                 </div>
               )}
@@ -654,9 +676,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 >
                   {submitting
                     ? 'Enviando Pedido...'
-                    : user
+                    : user && user.emailVerified
                       ? 'Confirmar Pedido'
-                      : 'Entrar com Google e Confirmar Pedido'}
+                      : 'Cadastrar / Entrar e Confirmar Pedido'}
                 </button>
                 <a
                   href={buildDirectCartWhatsappUrl()}

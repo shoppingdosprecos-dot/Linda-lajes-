@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   ArrowRight,
   Lock,
@@ -14,6 +20,14 @@ import {
   X,
 } from 'lucide-react';
 import { DEFAULT_STORE_DATA } from './data/defaultStore.ts';
+import { auth, googleProvider } from './firebase.ts';
+import {
+  checkIsUserAdmin,
+  seedStoreIfEmpty,
+  subscribeCategories,
+  subscribeProducts,
+  subscribeStorePublic,
+} from './services/firebaseStore.ts';
 import type {
   CartItem,
   Category,
@@ -60,34 +74,59 @@ export default function App() {
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [recentOrderCodes, setRecentOrderCodes] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('linda_lajes_orders');
-      return saved ? (JSON.parse(saved) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const [cartFeedback, setCartFeedback] = useState('');
 
-  const fetchStore = async () => {
-    try {
-      const res = await fetch('/api/store');
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings }));
-      if (Array.isArray(data.categories)) setCategories(data.categories);
-      if (Array.isArray(data.products)) setProducts(data.products);
-    } catch {
-      // Keep default store fallback if offline
-    } finally {
-      setLoadingStore(false);
-    }
-  };
+  useEffect(() => {
+    const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
+        const adminStatus = await checkIsUserAdmin(currentUser);
+        setIsAdmin(adminStatus);
+        if (adminStatus) {
+          void seedStoreIfEmpty();
+        }
+      } else {
+        setIsAdmin(false);
+      }
+      setAuthReady(true);
+    });
+    return () => unsubAuth();
+  }, []);
 
   useEffect(() => {
-    void fetchStore();
+    if (!authReady) return;
+    setLoadingStore(false);
+    const unsubStore = subscribeStorePublic((nextSettings) => {
+      setSettings(nextSettings);
+    });
+    const unsubCategories = subscribeCategories((nextCats) => {
+      setCategories(nextCats);
+    });
+    const unsubProducts = subscribeProducts((nextProducts) => {
+      setProducts(nextProducts);
+    });
+    return () => {
+      unsubStore();
+      unsubCategories();
+      unsubProducts();
+    };
+  }, [authReady]);
+
+  const handleSignInGoogle = useCallback(async (): Promise<User | null> => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      return result.user;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    await signOut(auth);
   }, []);
 
   useEffect(() => {
@@ -158,18 +197,8 @@ export default function App() {
     );
   };
 
-  const handleOrderCreated = (order: Order) => {
+  const handleOrderCreated = (_order: Order) => {
     setCart([]);
-    setRecentOrderCodes((prev) => {
-      const next = [order.code, ...prev.filter((c) => c !== order.code)].slice(0, 10);
-      try {
-        localStorage.setItem('linda_lajes_orders', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-    void fetchStore();
   };
 
   const jumpToCategory = (categoryId: string) => {
@@ -791,6 +820,8 @@ export default function App() {
         open={cartOpen}
         items={cart}
         settings={settings}
+        user={user}
+        onSignInGoogle={handleSignInGoogle}
         onClose={() => setCartOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
@@ -799,7 +830,8 @@ export default function App() {
 
       <OrdersModal
         open={ordersOpen}
-        recentOrderCodes={recentOrderCodes}
+        user={user}
+        onSignInGoogle={handleSignInGoogle}
         onClose={() => setOrdersOpen(false)}
       />
 
@@ -808,8 +840,11 @@ export default function App() {
         settings={settings}
         categories={categories}
         products={products}
+        user={user}
+        isAdmin={isAdmin}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOut={handleSignOut}
         onClose={() => setOwnerOpen(false)}
-        onRefreshStore={fetchStore}
       />
     </div>
   );

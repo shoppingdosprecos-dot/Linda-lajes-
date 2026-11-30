@@ -1,0 +1,486 @@
+{
+  "entities": {
+    "StorePublicSettings": {
+      "title": "StorePublicSettings",
+      "description": "Public storefront configuration, hero cover, contact details, PIX payment details, and gospel audio settings for Loja de Material Linda Lajes.",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the store."
+        },
+        "heroBadge": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short eyebrow badge above the hero headline."
+        },
+        "heroTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Main hero headline."
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Hero subheading description."
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "URL or compressed data URI for the storefront cover image."
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 25,
+          "pattern": "^[0-9]*$",
+          "description": "Numeric WhatsApp phone number with country code."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Formatted phone number displayed in UI."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Physical store address."
+        },
+        "openingHours": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Opening hours string."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Kept at 0 (no monetary pricing)."
+        },
+        "freeDeliveryMin": {
+          "type": "number",
+          "description": "Kept at 0 (no monetary pricing)."
+        },
+        "pixKey": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "PIX key for open-amount checkout QR codes."
+        },
+        "pixHolder": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "PIX recipient name."
+        },
+        "pixDiscountPercent": {
+          "type": "number",
+          "description": "Kept at 0 (no discounts)."
+        },
+        "gospelEnabled": {
+          "type": "boolean",
+          "description": "Whether the gospel music player is shown."
+        },
+        "gospelAutoplayOnClick": {
+          "type": "boolean",
+          "description": "Whether the gospel player starts on first click."
+        },
+        "gospelTrackTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Title of the gospel track."
+        },
+        "gospelTrackArtist": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Artist or choir name."
+        },
+        "gospelCustomAudioUrl": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "Local path or HTTPS URL of the gospel MP3."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "storeName",
+        "heroTitle",
+        "whatsapp",
+        "address",
+        "gospelEnabled",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized store owner/admin user record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product department category in the Linda Lajes catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "slug", "description", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog building material or tool item without monetary values.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "price": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "stock": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "specs": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "variants": {
+          "type": "array",
+          "description": "Bounded list of up to 30 selectable options or brands."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "visualKind": {
+          "type": "string",
+          "enum": [
+            "laje",
+            "tinta",
+            "jet",
+            "cimento",
+            "barril_argamassa",
+            "saco_argamassa",
+            "pedra",
+            "areia",
+            "assento",
+            "maquita",
+            "alicate",
+            "chave_fenda",
+            "ferramenta",
+            "lixa_parede",
+            "lixa_ferro"
+          ]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "categoryId",
+        "brand",
+        "price",
+        "unit",
+        "stock",
+        "description",
+        "specs",
+        "variants",
+        "imageUrl",
+        "visualKind",
+        "featured",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order containing PII restricted strictly to the customer UID and store admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^LL-[0-9A-Z]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30
+        },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["entrega", "retirada"]
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "neighborhood": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["pix", "cartao", "dinheiro"]
+        },
+        "installments": {
+          "type": "number"
+        },
+        "pixCode": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pendente",
+            "confirmado",
+            "separacao",
+            "entrega",
+            "concluido",
+            "cancelado"
+          ]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["aguardando", "pago"]
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "customerUid",
+        "customerName",
+        "customerPhone",
+        "deliveryType",
+        "address",
+        "neighborhood",
+        "notes",
+        "paymentMethod",
+        "subtotal",
+        "deliveryFee",
+        "discount",
+        "total",
+        "status",
+        "paymentStatus",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderLineItem": {
+      "title": "OrderLineItem",
+      "description": "Line item inside an order subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "subtotal": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "orderId",
+        "customerUid",
+        "productId",
+        "name",
+        "brand",
+        "unit",
+        "variant",
+        "unitPrice",
+        "quantity",
+        "subtotal"
+      ]
+    }
+  },
+  "firestore": {
+    "/store/public": {
+      "schema": { "$ref": "#/entities/StorePublicSettings" },
+      "description": "Single public document storing storefront appearance, address, WhatsApp, PIX key, and gospel music settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized store administrator UIDs."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public catalog categories."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public catalog products."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII, isolated to order owner (customerUid) and admins."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderLineItem" },
+      "description": "Subcollection of line items belonging to an order."
+    }
+  }
+}

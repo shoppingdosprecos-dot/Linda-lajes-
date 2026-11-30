@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
   Copy,
   CreditCard,
+  LogIn,
+  MessageCircle,
   Minus,
   Plus,
   QrCode,
@@ -13,12 +16,15 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { createOrderInFirestore } from '../services/firebaseStore.ts';
 import type { CartItem, Order, PaymentMethod, StoreSettings } from '../types.ts';
 
 interface CartCheckoutDrawerProps {
   open: boolean;
   items: CartItem[];
   settings: StoreSettings;
+  user: User | null;
+  onSignInGoogle: () => Promise<User | null>;
   onClose: () => void;
   onUpdateQty: (productId: string, variant: string, qty: number) => void;
   onRemoveItem: (productId: string, variant: string) => void;
@@ -83,6 +89,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   open,
   items,
   settings,
+  user,
+  onSignInGoogle,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -90,7 +98,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 }) => {
   const [step, setStep] = useState<'cart' | 'checkout' | 'success'>('cart');
   const [deliveryType, setDeliveryType] = useState<'entrega' | 'retirada'>('entrega');
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState(user?.displayName || '');
   const [customerPhone, setCustomerPhone] = useState('');
   const [address, setAddress] = useState('');
   const [neighborhood, setNeighborhood] = useState('');
@@ -118,7 +126,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!customerName.trim() || !customerPhone.trim()) {
+    if (!customerName.trim() || customerPhone.trim().length < 4) {
       setErrorMsg('Preencha seu nome e número de WhatsApp.');
       return;
     }
@@ -129,35 +137,35 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName,
-          customerPhone,
-          deliveryType,
-          address,
-          neighborhood,
-          notes,
-          paymentMethod,
-          installments: paymentMethod === 'cartao' ? installments : undefined,
-          items: items.map((i) => ({
-            productId: i.product.id,
-            variant: i.selectedVariant,
-            quantity: i.quantity,
-          })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || 'Não foi possível concluir o pedido.');
-        return;
+      let currentUser = user;
+      if (!currentUser) {
+        currentUser = await onSignInGoogle();
+        if (!currentUser) {
+          setErrorMsg('Entre com sua conta Google para registrar o pedido no aplicativo.');
+          return;
+        }
       }
-      setCreatedOrder(data.order);
+
+      const order = await createOrderInFirestore({
+        customerUid: currentUser.uid,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        deliveryType,
+        address: address.trim(),
+        neighborhood: neighborhood.trim(),
+        notes: notes.trim(),
+        paymentMethod,
+        installments: paymentMethod === 'cartao' ? installments : undefined,
+        pixKey: settings.pixKey,
+        pixHolder: settings.pixHolder,
+        items,
+      });
+
+      setCreatedOrder(order);
       setStep('success');
-      onOrderCreated(data.order);
+      onOrderCreated(order);
     } catch {
-      setErrorMsg('Falha de conexão ao enviar seu pedido. Tente novamente.');
+      setErrorMsg('Não foi possível enviar o pedido pelo Firebase. Tente novamente ou envie pelo WhatsApp.');
     } finally {
       setSubmitting(false);
     }
@@ -186,6 +194,21 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           ? `Cartão (${order.installments || 1}x)`
           : 'Dinheiro na Entrega';
     const msg = `Olá *${settings.storeName}*! Acabei de enviar o pedido *#${order.code}*.\n\n*Cliente:* ${order.customerName}\n*Entrega:* ${order.address}\n*Pagamento (PGT):* ${pgtLabel}\n\n*Itens solicitados:*\n${itemsText}`;
+    return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const buildDirectCartWhatsappUrl = () => {
+    const cleanWa = settings.whatsapp.replace(/\D/g, '') || '5521974464606';
+    const itemsText = items
+      .map((it) => `• ${it.quantity}x ${it.product.name} (${it.selectedVariant}) - ${it.product.unit}`)
+      .join('\n');
+    const pgtLabel =
+      paymentMethod === 'pix'
+        ? 'PIX'
+        : paymentMethod === 'cartao'
+          ? `Cartão (${installments}x)`
+          : 'Dinheiro na Entrega';
+    const msg = `Olá *${settings.storeName}*! Gostaria de fazer este pedido:\n\n*Cliente:* ${customerName || 'Não informado'}\n*WhatsApp:* ${customerPhone || 'Não informado'}\n*Recebimento:* ${deliveryType === 'retirada' ? 'Retirar na Loja' : address || 'Entrega na obra'}\n*Pagamento (PGT):* ${pgtLabel}\n\n*Itens:*\n${itemsText}`;
     return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -599,7 +622,21 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               </div>
             </div>
 
-            {step === 'cart' ? (
+              {!user && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs text-amber-950">
+                  <span>Entre com sua conta Google para salvar e acompanhar o pedido em tempo real.</span>
+                  <button
+                    type="button"
+                    onClick={() => void onSignInGoogle()}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Entrar</span>
+                  </button>
+                </div>
+              )}
+
+              {step === 'cart' ? (
               <button
                 type="button"
                 onClick={() => setStep('checkout')}
@@ -608,14 +645,29 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                 Ir para Pagamento (PGT) e Entrega
               </button>
             ) : (
-              <button
-                type="submit"
-                form="checkout-form"
-                disabled={submitting}
-                className="w-full py-3.5 px-5 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-zinc-400 text-white text-sm font-bold transition-colors cursor-pointer"
-              >
-                {submitting ? 'Enviando Pedido...' : 'Confirmar Pedido'}
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="submit"
+                  form="checkout-form"
+                  disabled={submitting}
+                  className="w-full py-3.5 px-5 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-zinc-400 text-white text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {submitting
+                    ? 'Enviando Pedido...'
+                    : user
+                      ? 'Confirmar Pedido'
+                      : 'Entrar com Google e Confirmar Pedido'}
+                </button>
+                <a
+                  href={buildDirectCartWhatsappUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Ou Enviar Lista Direto no WhatsApp</span>
+                </a>
+              </div>
             )}
           </div>
         )}

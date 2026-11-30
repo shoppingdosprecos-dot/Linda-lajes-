@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Check,
   Edit3,
   FolderPlus,
   Lock,
+  LogIn,
+  LogOut,
   Music2,
   Package,
   Plus,
@@ -14,6 +17,17 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase.ts';
+import {
+  compressImageToDataUrl,
+  createProductInFirestore,
+  deleteProductInFirestore,
+  saveCategoriesToFirestore,
+  saveStoreSettingsToFirestore,
+  subscribeAllOrdersForAdmin,
+  updateOrderStatusInFirestore,
+  updateProductInFirestore,
+} from '../services/firebaseStore.ts';
 import type {
   Category,
   Order,
@@ -29,8 +43,11 @@ interface OwnerPanelProps {
   settings: StoreSettings;
   categories: Category[];
   products: Product[];
+  user: User | null;
+  isAdmin: boolean;
+  onSignInGoogle: () => Promise<User | null>;
+  onSignOut: () => Promise<void>;
   onClose: () => void;
-  onRefreshStore: () => Promise<void>;
 }
 
 const VISUAL_KINDS: { value: VisualKind; label: string }[] = [
@@ -74,11 +91,12 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   settings,
   categories,
   products,
+  user,
+  isAdmin,
+  onSignInGoogle,
+  onSignOut,
   onClose,
-  onRefreshStore,
 }) => {
-  const [pin, setPin] = useState('');
-  const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<'produtos' | 'pedidos' | 'categorias' | 'loja'>(
     'produtos'
@@ -128,7 +146,6 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   // Store settings editor state
   const [storeForm, setStoreForm] = useState({
     ...settings,
-    newOwnerPin: '',
   });
 
   useEffect(() => {
@@ -136,80 +153,61 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   }, [categories]);
 
   useEffect(() => {
-    setStoreForm({ ...settings, newOwnerPin: '' });
+    setStoreForm({ ...settings });
   }, [settings]);
+
+  useEffect(() => {
+    if (!open || !isAdmin) {
+      setOrders([]);
+      return;
+    }
+    const unsub = subscribeAllOrdersForAdmin((list) => {
+      setOrders(list);
+    });
+    return () => unsub();
+  }, [open, isAdmin]);
 
   const showToast = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(''), 3200);
   };
 
-  const loadOrders = async (ownerPin: string) => {
-    try {
-      const res = await fetch('/api/orders', {
-        headers: { 'x-owner-pin': ownerPin },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(Array.isArray(data.orders) ? data.orders : []);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleLogin = async () => {
     setAuthError('');
     try {
-      const res = await fetch('/api/owner/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin }),
-      });
-      if (!res.ok) {
-        setAuthError('PIN incorreto. Tente novamente.');
-        return;
+      const signedIn = await onSignInGoogle();
+      if (!signedIn) {
+        setAuthError('Login cancelado. Tente novamente.');
       }
-      setAuthenticated(true);
-      await loadOrders(pin);
     } catch {
-      setAuthError('Erro ao verificar PIN.');
+      setAuthError('Erro ao autenticar com o Google.');
     }
   };
 
-  const handleFileUpload = async (
+  const handleImageUpload = async (
     file: File,
     onUrl: (url: string) => void
   ) => {
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
-      if (!dataUrl) return;
-      setSaving(true);
-      try {
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-owner-pin': pin,
-          },
-          body: JSON.stringify({ filename: file.name, dataUrl }),
-        });
-        const data = await res.json();
-        if (res.ok && data.url) {
-          onUrl(data.url);
-          showToast('Arquivo enviado e salvo com sucesso!');
-        } else {
-          showToast(data.error || 'Erro ao enviar arquivo.');
-        }
-      } catch {
-        showToast('Erro de conexão ao enviar arquivo.');
-      } finally {
-        setSaving(false);
+    setSaving(true);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      if (compressed.length > 390000) {
+        showToast('A imagem ficou muito grande. Tente uma foto menor.');
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      onUrl(compressed);
+      showToast('Foto preparada! Clique em Salvar para gravar no Firebase.');
+    } catch {
+      showToast('Erro ao processar imagem selecionada.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAudioInfo = () => {
+    showToast(
+      'Para trocar a música no Firebase, informe um link MP3 HTTPS ou mantenha o hino oficial da loja.'
+    );
   };
 
   const openNewProductForm = () => {
@@ -255,11 +253,11 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const payload = {
+    const payload: Omit<Product, 'id'> = {
       name: prodForm.name,
       categoryId: prodForm.categoryId,
       brand: prodForm.brand,
-      price: Number(prodForm.price),
+      price: 0,
       unit: prodForm.unit,
       stock: Number(prodForm.stock),
       description: prodForm.description,
@@ -275,25 +273,17 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
     };
 
     try {
-      const url = editingProduct ? `/api/products/${editingProduct.id}` : '/api/products';
-      const method = editingProduct ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-owner-pin': pin,
-        },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        await onRefreshStore();
-        setEditingProduct(null);
-        setIsCreatingProduct(false);
-        showToast(editingProduct ? 'Produto atualizado!' : 'Novo produto cadastrado!');
+      if (editingProduct) {
+        await updateProductInFirestore(editingProduct.id, payload);
+        showToast('Produto atualizado no Firebase!');
       } else {
-        const d = await res.json();
-        showToast(d.error || 'Erro ao salvar produto.');
+        await createProductInFirestore(payload);
+        showToast('Novo produto cadastrado no Firebase!');
       }
+      setEditingProduct(null);
+      setIsCreatingProduct(false);
+    } catch {
+      showToast('Erro ao salvar produto no Firebase.');
     } finally {
       setSaving(false);
     }
@@ -302,14 +292,10 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   const handleDeleteProduct = async (id: string) => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/products/${id}`, {
-        method: 'DELETE',
-        headers: { 'x-owner-pin': pin },
-      });
-      if (res.ok) {
-        await onRefreshStore();
-        showToast('Produto removido do catálogo.');
-      }
+      await deleteProductInFirestore(id);
+      showToast('Produto removido do catálogo.');
+    } catch {
+      showToast('Erro ao remover produto.');
     } finally {
       setSaving(false);
     }
@@ -318,18 +304,13 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
   const handleSaveCategories = async () => {
     setSaving(true);
     try {
-      const res = await fetch('/api/categories', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-owner-pin': pin,
-        },
-        body: JSON.stringify({ categories: catList }),
-      });
-      if (res.ok) {
-        await onRefreshStore();
-        showToast('Categorias atualizadas!');
-      }
+      await saveCategoriesToFirestore(
+        catList,
+        categories.map((c) => c.id)
+      );
+      showToast('Categorias atualizadas no Firebase!');
+    } catch {
+      showToast('Erro ao salvar categorias.');
     } finally {
       setSaving(false);
     }
@@ -340,18 +321,8 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
     updates: { status?: OrderStatus; paymentStatus?: 'aguardando' | 'pago' }
   ) => {
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-owner-pin': pin,
-        },
-        body: JSON.stringify(updates),
-      });
-      if (res.ok) {
-        await loadOrders(pin);
-        showToast('Pedido atualizado!');
-      }
+      await updateOrderStatusInFirestore(orderId, updates);
+      showToast('Pedido atualizado no Firebase!');
     } catch {
       showToast('Erro ao atualizar pedido.');
     }
@@ -361,24 +332,10 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch('/api/store/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-owner-pin': pin,
-        },
-        body: JSON.stringify(storeForm),
-      });
-      if (res.ok) {
-        if (storeForm.newOwnerPin.trim().length >= 4) {
-          setPin(storeForm.newOwnerPin.trim());
-        }
-        await onRefreshStore();
-        showToast('Configurações da loja e música salvos!');
-      } else {
-        const d = await res.json();
-        showToast(d.error || 'Erro ao salvar configurações.');
-      }
+      await saveStoreSettingsToFirestore(storeForm);
+      showToast('Configurações da loja e música salvos no Firebase!');
+    } catch {
+      showToast('Erro ao salvar configurações no Firebase.');
     } finally {
       setSaving(false);
     }
@@ -430,79 +387,82 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
           </div>
         )}
 
-        {!authenticated ? (
-          <div className="p-8 sm:p-12 max-w-md mx-auto w-full my-auto">
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="text-center space-y-1.5">
-                <h3 className="text-xl font-bold text-zinc-900">
-                  Acesso do Proprietário
-                </h3>
+        {!user || !isAdmin ? (
+          <div className="p-8 sm:p-12 max-w-md mx-auto w-full my-auto space-y-4">
+            <div className="text-center space-y-2">
+              <h3 className="text-xl font-bold text-zinc-900">
+                Acesso do Proprietário (Firebase Auth)
+              </h3>
+              {!user ? (
                 <p className="text-sm text-zinc-600">
-                  Digite o PIN da loja para gerenciar todo o catálogo e pedidos.
+                  Entre com a conta Google autorizada da loja para editar todo o catálogo, capa, pedidos e música gospel no Firebase.
                 </p>
-                <p className="text-xs text-zinc-500">
-                  PIN padrão inicial: <strong className="font-mono text-zinc-900">1234</strong>
-                </p>
-              </div>
-
-              {authError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3 py-2 rounded-lg text-center">
-                  {authError}
+              ) : (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 space-y-1">
+                  <p className="font-bold">
+                    Conectado como: {user.email}
+                  </p>
+                  <p>
+                    Esta conta não possui permissão de administrador. Entre com o e-mail proprietário ({BOOTSTRAPPED_ADMIN_EMAIL}).
+                  </p>
                 </div>
               )}
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  PIN de Acesso
-                </label>
-                <input
-                  type="password"
-                  autoFocus
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="Digite o PIN (ex: 1234)"
-                  className="w-full px-4 py-3 text-center text-lg font-mono tracking-widest border border-zinc-300 rounded-xl focus:outline-none focus:border-red-600"
-                />
+            {authError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3 py-2 rounded-lg text-center">
+                {authError}
               </div>
+            )}
 
+            <button
+              type="button"
+              onClick={() => void handleGoogleLogin()}
+              className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{user ? 'Trocar Conta Google' : 'Entrar com Google (Dono)'}</span>
+            </button>
+
+            {user && (
               <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-colors cursor-pointer"
+                type="button"
+                onClick={() => void onSignOut()}
+                className="w-full py-2.5 rounded-xl border border-zinc-300 text-zinc-700 text-xs font-bold flex items-center justify-center gap-2 hover:bg-zinc-50 cursor-pointer"
               >
-                Entrar no Painel do Dono
+                <LogOut className="w-4 h-4" />
+                <span>Sair da Conta</span>
               </button>
-            </form>
+            )}
           </div>
         ) : (
           <>
-            <div className="px-6 py-2.5 border-b border-zinc-200 bg-zinc-50 flex items-center gap-2 overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setActiveTab('produtos')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'produtos'
-                    ? 'bg-red-600 text-white'
-                    : 'text-zinc-700 hover:bg-zinc-200'
-                }`}
-              >
-                <Package className="w-4 h-4" />
-                <span>Produtos ({products.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('pedidos');
-                  void loadOrders(pin);
-                }}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeTab === 'pedidos'
-                    ? 'bg-red-600 text-white'
-                    : 'text-zinc-700 hover:bg-zinc-200'
-                }`}
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>Pedidos e PGT ({orders.length})</span>
-              </button>
+            <div className="px-6 py-2.5 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2 overflow-x-auto">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('produtos')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeTab === 'produtos'
+                      ? 'bg-red-600 text-white'
+                      : 'text-zinc-700 hover:bg-zinc-200'
+                  }`}
+                >
+                  <Package className="w-4 h-4" />
+                  <span>Produtos ({products.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pedidos')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeTab === 'pedidos'
+                      ? 'bg-red-600 text-white'
+                      : 'text-zinc-700 hover:bg-zinc-200'
+                  }`}
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Pedidos e PGT ({orders.length})</span>
+                </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('categorias')}
@@ -526,6 +486,15 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
               >
                 <Settings className="w-4 h-4" />
                 <span>Capa, PGT e Música Gospel</span>
+              </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => void onSignOut()}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:bg-zinc-200 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sair</span>
               </button>
             </div>
 
@@ -688,14 +657,14 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
                                 type="file"
                                 accept="image/*"
                                 className="hidden"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) {
-                                    void handleFileUpload(f, (url) =>
-                                      setProdForm((prev) => ({ ...prev, imageUrl: url }))
-                                    );
-                                  }
-                                }}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  void handleImageUpload(f, (url) =>
+                                    setProdForm((prev) => ({ ...prev, imageUrl: url }))
+                                  );
+                                }
+                              }}
                               />
                             </label>
                           </div>
@@ -1110,7 +1079,7 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
                               onChange={(e) => {
                                 const f = e.target.files?.[0];
                                 if (f) {
-                                  void handleFileUpload(f, (url) =>
+                                  void handleImageUpload(f, (url) =>
                                     setStoreForm((prev) => ({ ...prev, heroImageUrl: url }))
                                   );
                                 }
@@ -1171,26 +1140,14 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
                             placeholder="URL do MP3 ou clique em Subir Música Gospel"
                             className="flex-1 px-3 py-2 text-sm border border-zinc-300 rounded-lg"
                           />
-                          <label className="px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={handleAudioInfo}
+                            className="px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
                             <Upload className="w-3.5 h-3.5" />
-                            <span>Subir Música MP3</span>
-                            <input
-                              type="file"
-                              accept="audio/*"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) {
-                                  void handleFileUpload(f, (url) =>
-                                    setStoreForm((prev) => ({
-                                      ...prev,
-                                      gospelCustomAudioUrl: url,
-                                    }))
-                                  );
-                                }
-                              }}
-                            />
-                          </label>
+                            <span>Info MP3</span>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1278,20 +1235,6 @@ export const OwnerPanel: React.FC<OwnerPanelProps> = ({
                             setStoreForm({ ...storeForm, pixKey: e.target.value })
                           }
                           className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                          Alterar PIN do Dono (deixe vazio para manter o atual)
-                        </label>
-                        <input
-                          type="password"
-                          value={storeForm.newOwnerPin}
-                          onChange={(e) =>
-                            setStoreForm({ ...storeForm, newOwnerPin: e.target.value })
-                          }
-                          placeholder="Mínimo 4 dígitos"
-                          className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg font-mono"
                         />
                       </div>
                     </div>

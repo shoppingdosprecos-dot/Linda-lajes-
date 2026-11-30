@@ -92,6 +92,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   code: string;
+  customerUid?: string;
   createdAt: string;
   customerName: string;
   customerPhone: string;

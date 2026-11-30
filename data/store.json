@@ -1,0 +1,476 @@
+{
+  "settings": {
+    "storeName": "Loja de Material Linda Lajes",
+    "heroBadge": "Fábrica de Lajes Pré-Montadas e Depósito Completo",
+    "heroTitle": "Lajes Pré-Montadas e Materiais de Construção para Toda Sua Obra",
+    "heroSubtitle": "Da laje treliçada sob medida ao acabamento fino: tintas das principais marcas, jets spray, cimentos, argamassas, pedra, areia, ferramentas profissionais e louças.",
+    "heroImageUrl": "/src/assets/images/capa_varias_lajes_1796053061485.jpg",
+    "whatsapp": "5521974464606",
+    "phone": "(21) 97446-4606",
+    "address": "Av. Abílio Augusto de Távora, nº 18.787",
+    "openingHours": "Seg a Sex: 07h30 às 18h00 · Sáb: 07h30 às 13h00",
+    "deliveryFee": 0,
+    "freeDeliveryMin": 0,
+    "pixKey": "financeiro@lindalajes.com.br",
+    "pixHolder": "Loja de Material Linda Lajes LTDA",
+    "pixDiscountPercent": 0,
+    "gospelEnabled": true,
+    "gospelAutoplayOnClick": true,
+    "gospelTrackTitle": "Vem para Linda Lajes — Hino Oficial",
+    "gospelTrackArtist": "Cantores Gospel · Loja Linda Lajes",
+    "gospelCustomAudioUrl": "/assets/aistudio/Limdalajes_c856d5c0.mp3",
+    "ownerPin": "1234"
+  },
+  "categories": [
+    {
+      "id": "lajes",
+      "name": "Lajes Pré-Montadas",
+      "slug": "lajes-pre-montadas",
+      "description": "Vigotas treliçadas, isopor EPS e lajotas cerâmicas H12 sob medida."
+    },
+    {
+      "id": "tintas",
+      "name": "Tintas e Jets",
+      "slug": "tintas-e-jets",
+      "description": "Latas 18L das melhores marcas e sprays Jet de secagem rápida."
+    },
+    {
+      "id": "cimentos",
+      "name": "Cimentos e Argamassas",
+      "slug": "cimentos-e-argamassas",
+      "description": "Cimentos 50kg, barril de argamassa pronta e sacos AC-I / AC-III."
+    },
+    {
+      "id": "agregados",
+      "name": "Pedra e Areia",
+      "slug": "pedra-e-areia",
+      "description": "Venda por metro cúbico (m³) com descarga direta na sua obra."
+    },
+    {
+      "id": "ferramentas",
+      "name": "Ferramentas e Lixas",
+      "slug": "ferramentas-e-lixas",
+      "description": "Maquita, alicates, chaves de fenda, furadeiras e lixas parede/ferro."
+    },
+    {
+      "id": "banheiro",
+      "name": "Banheiro e Louças",
+      "slug": "banheiro-e-loucas",
+      "description": "Assentos sanitários almofadados, soft-close e acessórios."
+    }
+  ],
+  "products": [
+    {
+      "id": "prod-laje-eps",
+      "name": "Laje Pré-Montada Treliçada EPS H8",
+      "categoryId": "lajes",
+      "brand": "Linda Lajes",
+      "price": 0,
+      "unit": "m²",
+      "stock": 450,
+      "description": "Laje pré-montada leve com vigotas treliçadas de aço CA-60 e lajotas em isopor EPS de alta densidade. Reduz peso estrutural e oferece isolamento térmico e acústico.",
+      "specs": "Altura H8 (8+4cm) · Vãos de até 4,50m · Carga 250 kgf/m²",
+      "variants": [
+        "Vão até 3,5m",
+        "Vão 3,6m a 4,5m",
+        "Sob medida"
+      ],
+      "imageUrl": "/src/assets/images/hero_lajes_premontada_1796044393018.jpg",
+      "visualKind": "laje",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-laje-ceramica",
+      "name": "Laje Pré-Montada Cerâmica H12",
+      "categoryId": "lajes",
+      "brand": "Linda Lajes",
+      "price": 0,
+      "unit": "m²",
+      "stock": 320,
+      "description": "Laje pré-montada com vigotas treliçadas reforçadas e tavelas cerâmicas tradicionais. Excelente aderência para chapisco e reboco no teto.",
+      "specs": "Altura H12 (12+4cm) · Vãos de até 6,00m · Uso residencial e comercial",
+      "variants": [
+        "Vão até 4,5m",
+        "Vão 4,6m a 6,0m"
+      ],
+      "imageUrl": "/src/assets/images/prod_laje_ceramica_h12_1796045631737.jpg",
+      "visualKind": "laje",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-vigota-protendida",
+      "name": "Vigota Treliçada Avulsa Sob Medida",
+      "categoryId": "lajes",
+      "brand": "Linda Lajes",
+      "price": 0,
+      "unit": "Metro linear",
+      "stock": 600,
+      "description": "Vigotas pré-fabricadas em concreto fck 25 MPa com treliça soldada. Corte personalizado no tamanho exato da sua planta.",
+      "specs": "Base 12cm · Concreto vibrado · Aço certificado",
+      "variants": [
+        "TR-08644 (Leve)",
+        "TR-12645 (Reforçada)"
+      ],
+      "imageUrl": "/src/assets/images/prod_laje_ceramica_h12_1796045631737.jpg",
+      "visualKind": "laje",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-baldes-tintas",
+      "name": "Baldes e Latas de Tintas 18L (Várias Marcas)",
+      "categoryId": "tintas",
+      "brand": "Suvinil · Coral · Sherwin-Williams · Lukscolor · Renner",
+      "price": 0,
+      "unit": "Balde / Lata 18L",
+      "stock": 160,
+      "description": "Tinta acrílica de alta cobertura, lavável e antimofo para áreas internas e externas.",
+      "specs": "Modelos: Suvinil Acrílica Fosca · Coral Rende Muito · Sherwin-Williams Metalatex · Lukscolor Premium · Renner Acrílico",
+      "variants": [
+        "Suvinil Acrílica Fosca 18L",
+        "Coral Rende Muito 18L",
+        "Sherwin-Williams Metalatex 18L",
+        "Lukscolor Premium Plus 18L",
+        "Renner Acrílico Fosco 18L"
+      ],
+      "imageUrl": "/src/assets/images/prod_tintas_marcas_1796044393028.jpg",
+      "visualKind": "tinta",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-jet-spray",
+      "name": "Jet de Tinta Spray Uso Geral 400ml",
+      "categoryId": "tintas",
+      "brand": "Colorgin / Renner Jet",
+      "price": 0,
+      "unit": "Tubo 400ml",
+      "stock": 180,
+      "description": "Tinta acrílica em aerossol (Jet) para pintura e retoques rápidos em metal, madeira, gesso, alvenaria e artesanato.",
+      "specs": "Conteúdo 400ml · Bico anatômico · Secagem ultrarrápida",
+      "variants": [
+        "Preto Brilhante",
+        "Preto Fosco",
+        "Branco Brilhante",
+        "Vermelho Vivo",
+        "Amarelo Ouro",
+        "Prata Alumínio"
+      ],
+      "imageUrl": "/src/assets/images/prod_jet_spray_cans_1796045628979.jpg",
+      "visualKind": "jet",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-cimento-50kg",
+      "name": "Cimento Portland CP II-F-32 50kg",
+      "categoryId": "cimentos",
+      "brand": "Votoran / Mauá",
+      "price": 0,
+      "unit": "Saco 50kg",
+      "stock": 420,
+      "description": "Cimento versátil de secagem equilibrada e alta resistência inicial, ideal para concretagem de lajes, vigas, pilares, contrapisos e rebocos.",
+      "specs": "Saco 50kg · Norma ABNT NBR 16697 · Lote fresco diário",
+      "variants": [
+        "Votoran CP II",
+        "Mauá CP II",
+        "CSN CP II"
+      ],
+      "imageUrl": "/src/assets/images/prod_cimento_argamassa_1796044393152.jpg",
+      "visualKind": "cimento",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-barril-argamassa",
+      "name": "Barril de Argamassa Pronta 25kg",
+      "categoryId": "cimentos",
+      "brand": "Fortemix Industrial",
+      "price": 0,
+      "unit": "Barril 25kg",
+      "stock": 64,
+      "description": "Argamassa polimérica industrializada pronta para uso em barril lacrado. Dispensa mistura com água e garante zero desperdício na obra.",
+      "specs": "Barril 25kg · Alta aderência · Pronta para aplicação direta",
+      "variants": [
+        "Assentamento Blocos",
+        "Reboco Fino"
+      ],
+      "imageUrl": "/src/assets/images/prod_cimento_argamassa_1796044393152.jpg",
+      "visualKind": "barril_argamassa",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-saco-argamassa-aci",
+      "name": "Saco de Argamassa Colante AC-I 20kg",
+      "categoryId": "cimentos",
+      "brand": "Fortebond / Quartzolit",
+      "price": 0,
+      "unit": "Saco 20kg",
+      "stock": 210,
+      "description": "Saco de argamassa AC-I indicada para assentamento de pisos cerâmicos e azulejos em áreas internas secas ou úmidas.",
+      "specs": "Saco 20kg · Rendimento médio 4 kg/m² · Uso interno",
+      "variants": [
+        "Cinza 20kg"
+      ],
+      "imageUrl": "/src/assets/images/prod_saco_argamassa_trowel_1796045628022.jpg",
+      "visualKind": "saco_argamassa",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-saco-argamassa-aciii",
+      "name": "Saco de Argamassa Porcelanato AC-III 20kg",
+      "categoryId": "cimentos",
+      "brand": "Fortebond / Quartzolit",
+      "price": 0,
+      "unit": "Saco 20kg",
+      "stock": 150,
+      "description": "Saco de argamassa de altíssima aderência e flexibilidade para porcelanatos, fachadas, piscinas e áreas externas.",
+      "specs": "Saco 20kg · Grandes formatos até 120x120cm · Interna e Externa",
+      "variants": [
+        "Cinza 20kg",
+        "Branca 20kg"
+      ],
+      "imageUrl": "/src/assets/images/prod_saco_argamassa_trowel_1796045628022.jpg",
+      "visualKind": "saco_argamassa",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-metro-pedra",
+      "name": "Metro de Pedra Brita Nº 1 (1 m³)",
+      "categoryId": "agregados",
+      "brand": "Pedreira União",
+      "price": 0,
+      "unit": "Metro cúbico (m³)",
+      "stock": 95,
+      "description": "Pedra brita granulometria 1 (12mm a 19mm) limpa e selecionada para concreto estrutural de lajes, sapatas, colunas e calçadas.",
+      "specs": "Medida exata: 1 m³ · Brita granítica lavada",
+      "variants": [
+        "Brita 1 (Padrão Obra)",
+        "Brita 0 (Pedrisco)"
+      ],
+      "imageUrl": "/src/assets/images/prod_areia_pedra_1796044395569.jpg",
+      "visualKind": "pedra",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-metro-areia-media",
+      "name": "Metro de Areia Média Lavada (1 m³)",
+      "categoryId": "agregados",
+      "brand": "Porto Real Agregados",
+      "price": 0,
+      "unit": "Metro cúbico (m³)",
+      "stock": 110,
+      "description": "Areia média de rio 100% lavada, livre de argila e impurezas. Essencial para concreto, assentamento de tijolos, chapisco e contrapiso.",
+      "specs": "Medida exata: 1 m³ · Granulometria média uniforme",
+      "variants": [
+        "Areia Média (1 m³)",
+        "Meio Metro (0,5 m³)"
+      ],
+      "imageUrl": "/src/assets/images/prod_areia_pedra_1796044395569.jpg",
+      "visualKind": "areia",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-metro-areia-fina",
+      "name": "Metro de Areia Fina para Reboco (1 m³)",
+      "categoryId": "agregados",
+      "brand": "Porto Real Agregados",
+      "price": 0,
+      "unit": "Metro cúbico (m³)",
+      "stock": 75,
+      "description": "Areia fina peneirada para massa de reboco liso e acabamento fino de paredes antes da pintura.",
+      "specs": "Medida exata: 1 m³ · Peneirada e lavada",
+      "variants": [
+        "Areia Fina (1 m³)"
+      ],
+      "imageUrl": "/src/assets/images/prod_areia_pedra_1796044395569.jpg",
+      "visualKind": "areia",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-maquita",
+      "name": "Serra Mármore \"Maquita\" 1300W 4100NH",
+      "categoryId": "ferramentas",
+      "brand": "Makita",
+      "price": 0,
+      "unit": "Unidade",
+      "stock": 19,
+      "description": "A clássica Maquita profissional de 1300W para corte preciso de pisos, porcelanatos, mármores, granitos, telhas e tijolos.",
+      "specs": "1300W · 13.000 RPM · Disco 110mm · Acompanha chave e registro",
+      "variants": [
+        "127V (110V)",
+        "220V"
+      ],
+      "imageUrl": "/src/assets/images/prod_ferramentas_maquita_1796044394898.jpg",
+      "visualKind": "maquita",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-alicate",
+      "name": "Alicate Universal Isolado 8\" 1000V",
+      "categoryId": "ferramentas",
+      "brand": "Gedore / Bahco",
+      "price": 0,
+      "unit": "Unidade",
+      "stock": 52,
+      "description": "Alicate forjado em aço cromo-vanádio com cabo anatômico isolado até 1000V nas cores vermelho e amarelo. Corte temperado para arames e cabos.",
+      "specs": "Tamanho 8 polegadas (200mm) · Isolação NBR 9699",
+      "variants": [
+        "Universal 8\"",
+        "Corte Diagonal 6\"",
+        "Bico Meia-Cana 6\""
+      ],
+      "imageUrl": "/src/assets/images/prod_alicate_chaves_kit_1796045629373.jpg",
+      "visualKind": "alicate",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-chave-fenda",
+      "name": "Jogo Chaves de Fenda e Phillips Imantadas",
+      "categoryId": "ferramentas",
+      "brand": "Bahco / Tramontina Pro",
+      "price": 0,
+      "unit": "Kit 6 peças",
+      "stock": 38,
+      "description": "Conjunto completo com chaves de fenda chata e Phillips em várias bitolas, ponta imantada preta e cabo emborrachado antiderrapante.",
+      "specs": "Kit completo · Haste cromo-vanádio isolada 1000V",
+      "variants": [
+        "Kit Completo (Fenda + Phillips)",
+        "Chave Avulsa Média"
+      ],
+      "imageUrl": "/src/assets/images/prod_alicate_chaves_kit_1796045629373.jpg",
+      "visualKind": "chave_fenda",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-furadeira",
+      "name": "Furadeira de Impacto 750W + Maleta e Brocas",
+      "categoryId": "ferramentas",
+      "brand": "DeWalt / Bosch",
+      "price": 0,
+      "unit": "Unidade",
+      "stock": 14,
+      "description": "Furadeira de impacto reversível com controle de velocidade para concreto, alvenaria, madeira e metal. Acompanha empunhadura auxiliar.",
+      "specs": "750W · Mandril 1/2\" (13mm) · Função martelete",
+      "variants": [
+        "127V (110V)",
+        "220V"
+      ],
+      "imageUrl": "/src/assets/images/prod_furadeira_trena_nivel_1796045630350.jpg",
+      "visualKind": "ferramenta",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-trena-nivel",
+      "name": "Kit Trena 5m Emborrachada + Nível Alumínio",
+      "categoryId": "ferramentas",
+      "brand": "Stanley / Starrett",
+      "price": 0,
+      "unit": "Kit 2 peças",
+      "stock": 46,
+      "description": "Kit indispensável do pedreiro e mestre de obras: trena reforçada de 5 metros com trava dupla e nível magnético de alumínio.",
+      "specs": "Trena 5m x 25mm · Nível 3 bolhas prumo/nível/45°",
+      "variants": [
+        "Kit Padrão"
+      ],
+      "imageUrl": "/src/assets/images/prod_furadeira_trena_nivel_1796045630350.jpg",
+      "visualKind": "ferramenta",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-lixa-parede",
+      "name": "Folha de Lixa de Parede e Massa (Unidade)",
+      "categoryId": "ferramentas",
+      "brand": "3M / Norton",
+      "price": 0,
+      "unit": "Folha",
+      "stock": 900,
+      "description": "Folha de lixa papel leve de óxido de alumínio desenvolvida especialmente para lixamento de massa corrida, massa acrílica, gesso e reboco.",
+      "specs": "Dimensão 225x275mm · Alta flexibilidade sem empastamento",
+      "variants": [
+        "Grão 80 (Grossa)",
+        "Grão 120 (Média)",
+        "Grão 180 (Fina)",
+        "Grão 220 (Acabamento)"
+      ],
+      "imageUrl": "/src/assets/images/prod_lixas_parede_ferro_1796045630077.jpg",
+      "visualKind": "lixa_parede",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-lixa-ferro",
+      "name": "Folha de Lixa de Ferro Costado Pano (Unidade)",
+      "categoryId": "ferramentas",
+      "brand": "Norton / Carborundum",
+      "price": 0,
+      "unit": "Folha",
+      "stock": 650,
+      "description": "Folha de lixa de ferro com costado de pano super resistente para remoção de ferrugem, desbaste de portões, grades e preparação de metais.",
+      "specs": "Dimensão 225x275mm · Costado em tecido resistente a rasgos",
+      "variants": [
+        "Grão 60 (Desbaste)",
+        "Grão 80 (Média)",
+        "Grão 120 (Acabamento)",
+        "Grão 150 (Fina)"
+      ],
+      "imageUrl": "/src/assets/images/prod_lixas_parede_ferro_1796045630077.jpg",
+      "visualKind": "lixa_ferro",
+      "featured": false,
+      "active": true
+    },
+    {
+      "id": "prod-assento-almofadado",
+      "name": "Assento de Vaso Sanitário Almofadado Universal",
+      "categoryId": "banheiro",
+      "brand": "Astra / Metasul",
+      "price": 0,
+      "unit": "Unidade",
+      "stock": 48,
+      "description": "Assento sanitário oval almofadado com espuma macia de alta densidade, superfície lisa impermeável e parafusos ajustáveis para todas as louças.",
+      "specs": "Compatível com Deca, Incepa, Celite, Icasa · Fácil higienização",
+      "variants": [
+        "Branco Clássico",
+        "Cinza Claro",
+        "Bege"
+      ],
+      "imageUrl": "/src/assets/images/prod_assento_sanitario_1796044395820.jpg",
+      "visualKind": "assento",
+      "featured": true,
+      "active": true
+    },
+    {
+      "id": "prod-assento-softclose",
+      "name": "Assento Sanitário Soft-Close Polipropileno",
+      "categoryId": "banheiro",
+      "brand": "Deca / Tigre",
+      "price": 0,
+      "unit": "Unidade",
+      "stock": 30,
+      "description": "Assento anatômico rígido com sistema de fechamento suave (Soft-Close) que evita batidas e ruídos, com proteção antibacteriana.",
+      "specs": "Material Polipropileno Virgem · Sistema click tira-fácil",
+      "variants": [
+        "Branco Neve Oval",
+        "Branco Quadrado"
+      ],
+      "imageUrl": "/src/assets/images/prod_assento_sanitario_1796044395820.jpg",
+      "visualKind": "assento",
+      "featured": false,
+      "active": true
+    }
+  ],
+  "orders": []
+}
